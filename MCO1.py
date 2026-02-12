@@ -1,0 +1,328 @@
+import os
+import sys
+
+class Process:
+    def __init__(self, id, arrival_time, burst_time):
+        self.wait_total = 0
+        self.id = id
+        self.arrival_time = int(arrival_time)
+        self.burst_time = burst_time
+        self.start_time = []
+        self.end_time = []
+        self.waiting_time = 0
+        self.ta_time = 0 
+        self.remaining_time = burst_time
+        self.remaining_burst_time=burst_time
+
+    # Create a new Process object with the same attributes
+    def copy(self):
+        new_process = Process(self.id, self.arrival_time, self.burst_time)
+        # Copy over the end_time attribute
+        new_process.end_time = self.end_time
+        new_process.start_time = self.start_time
+        return new_process
+
+# First Come First Serve Algorithm
+def FCFS(processes, y):
+    print("\nFIRST COME FIRST SERVE ALGORITHM")
+    current_time = 0
+    outp = []
+    processes.sort(key=lambda processes: processes.arrival_time)
+    
+    for i in range(y):
+        processes[i].start_time = max(current_time, processes[i].arrival_time)
+        processes[i].end_time = processes[i].start_time + processes[i].burst_time
+        processes[i].waiting_time = processes[i].start_time - processes[i].arrival_time
+        current_time = processes[i].end_time
+        outp.append(processes[i])
+    return outp
+
+# Shortest Job First Algorithm 
+def SJF(processes):
+    print("\nSHORTEST JOB FIRST ALGORITHM")
+    y = len(processes)
+    current_time = 0
+    outp = []
+    while len(outp) < y:
+        eligible_processes = [process for process in processes if process.arrival_time <= current_time]
+        
+        if eligible_processes:
+            shortest_process = min(eligible_processes, key=lambda process: process.burst_time)
+            processes.remove(shortest_process)
+
+            shortest_process.start_time = current_time
+            shortest_process.end_time = current_time + shortest_process.burst_time
+            shortest_process.ta_time = shortest_process.end_time - shortest_process.arrival_time
+            shortest_process.waiting_time = shortest_process.ta_time - shortest_process.burst_time
+
+            current_time = shortest_process.end_time
+            outp.append(shortest_process)
+        else:
+            current_time += 1
+
+    return outp
+
+# Shortest Running Time First Algorithm
+def SRTF(processes):
+    print("\nSHORTEST RUNNING TIME FIRST ALGORITHM")
+    total_waiting_time = 0
+    y = len(processes)
+    current_time = 0
+    outp = []
+    current_process = None
+    while processes:
+        eligible_processes = [process for process in processes if process.arrival_time <= current_time and process.remaining_time > 0]
+        if not eligible_processes:
+            current_time += 1
+            continue
+        
+        shortest_process = min(eligible_processes, key=lambda process: process.remaining_time)
+        
+        if current_process is None:
+            shortest_process.start_time = current_time
+            current_process = shortest_process
+        elif current_process.remaining_time > shortest_process.remaining_time:
+            current_process.end_time = current_time
+            outp.append(current_process.copy())  # Append a copy of current_process
+            shortest_process.start_time = current_time
+            current_process = shortest_process
+
+        current_process.remaining_time -= 1
+        
+        if current_process.remaining_time == 0:
+            current_process.end_time = current_time + 1
+            current_process.ta_time = current_process.end_time - current_process.arrival_time
+            current_process.waiting_time = current_process.ta_time - current_process.burst_time
+            total_waiting_time += current_process.waiting_time
+            outp.append(current_process)
+            processes.remove(current_process)
+            current_process = None  # Reset current process when it's done
+
+        current_time += 1
+
+    return outp
+
+# Processing of data for RR
+def processData(fname, no_of_processes, z, processes):
+        print(f"\nROUND ROBIN ALGORITHM\nPrinting output from {fname}\n")
+
+        process_data = []
+        for i in range(no_of_processes):
+            temporary = []
+            process_id = processes[i].id
+
+            arrival_time = processes[i].arrival_time
+
+            burst_time = processes[i].burst_time
+
+            temporary.extend([process_id, arrival_time, burst_time, 0, burst_time])
+            '''
+            '0' is the state of the process. 0 means not executed and 1 means execution complete
+            '''
+            process_data.append(temporary)
+
+        time_slice = z
+
+        RR(process_data, time_slice)
+
+# Calculates waiting time for RR (ret avg wt time)
+def calculateWaitingTime(process_data):
+        total_waiting_time = 0
+        for i in range(len(process_data)):
+            waiting_time = process_data[i][6] - process_data[i][4]
+            total_waiting_time = total_waiting_time + waiting_time
+            process_data[i].append(waiting_time)
+        average_waiting_time = total_waiting_time / len(process_data)
+        return average_waiting_time
+
+# Round Robin Algorithm
+def RR(process_data, time_slice):
+        start_time = []
+        exit_time = []
+        executed_process = []
+        ready_queue = []
+        s_time = 0
+        process_data.sort(key=lambda x: x[1])
+
+        while 1:
+            normal_queue = []
+            temp = []
+            tempo = []
+            sstime = 0
+            for i in range(len(process_data)):
+                if process_data[i][1] <= s_time and process_data[i][3] == 0:
+                    present = 0
+                    
+                    # Checks if next process is not part of ready_queue
+                    if len(ready_queue) != 0:
+                        for k in range(len(ready_queue)):
+                            if process_data[i][0] == ready_queue[k][0]:
+                                present = 1
+
+                    # Adds a process to ready_queue if not present yet
+                    if present == 0:
+                        temp.extend([process_data[i][0], process_data[i][1], process_data[i][2], process_data[i][4]])
+                        ready_queue.append(temp)
+                        temp = []
+
+                    # Makes sure the recently executed process is appended in ready_queue
+                    if len(ready_queue) != 0 and len(executed_process) != 0:
+                        for k in range(len(ready_queue)):
+                            if ready_queue[k][0] == executed_process[len(executed_process) - 1]:
+                                ready_queue.insert((len(ready_queue) - 1), ready_queue.pop(k))
+
+                elif process_data[i][3] == 0:
+                    temp.extend([process_data[i][0], process_data[i][1], process_data[i][2], process_data[i][4]])
+                    normal_queue.append(temp)
+                    temp = []
+
+            if len(ready_queue) == 0 and len(normal_queue) == 0:
+                break
+
+            if len(ready_queue) != 0:
+                if ready_queue[0][2] > time_slice:
+                    '''
+                    If process has remaining burst time greater than the time slice, it will execute for a time period equal to time slice and then switch
+                    '''
+                    start_time.append(s_time)
+                    sstime=s_time
+                    s_time = s_time + time_slice
+                    e_time = s_time
+                    exit_time.append(e_time)
+                    executed_process.append(ready_queue[0][0])
+                    for j in range(len(process_data)):
+                        if process_data[j][0] == ready_queue[0][0]:
+                            break
+                    process_data[j][2] = process_data[j][2] - time_slice
+
+                    tempo.extend([ready_queue[0][0],process_data[j][1],process_data[j][2],sstime,e_time])
+                    print(f'P[{tempo[0]}] start time: {sstime} end time: {tempo[4]} | Waiting time: {tempo[3]-tempo[1]}')
+
+                    ready_queue.pop(0)
+
+                elif ready_queue[0][2] <= time_slice:
+                    '''
+                    If a process has a remaining burst time less than or equal to time slice, it will complete its execution
+                    '''
+                    start_time.append(s_time)
+                    sstime=s_time
+                    s_time = s_time + ready_queue[0][2]
+                    e_time = s_time
+                    exit_time.append(e_time)
+                    executed_process.append(ready_queue[0][0])
+                    for j in range(len(process_data)):
+                        if process_data[j][0] == ready_queue[0][0]:
+                            break
+                    process_data[j][2] = 0
+                    process_data[j][3] = 1
+                    process_data[j].append(e_time)
+
+                    tempo.extend([ready_queue[0][0],process_data[j][1],process_data[j][2],sstime,e_time])
+                    print(f'P[{tempo[0]}] start time: {sstime} end time: {tempo[4]} | Waiting time: {process_data[j][5]-process_data[j][1]-process_data[j][4]}')
+
+                    ready_queue.pop(0)
+
+            elif len(ready_queue) == 0:
+                if s_time < normal_queue[0][1]:
+                    s_time = normal_queue[0][1]
+
+                if normal_queue[0][2] > time_slice:
+                    '''
+                    If process has remaining burst time greater than the time slice, it will execute for a time period equal to time slice and then switch
+                    '''
+                    start_time.append(s_time)
+                    sstime=s_time
+                    s_time = s_time + time_slice
+                    e_time = s_time
+                    exit_time.append(e_time)
+                    executed_process.append(normal_queue[0][0])
+                    for j in range(len(process_data)):
+                        if process_data[j][0] == normal_queue[0][0]:
+                            break
+                    process_data[j][2] = process_data[j][2] - time_slice
+
+                elif normal_queue[0][2] <= time_slice:
+                    '''
+                    If a process has a remaining burst time less than or equal to time slice, it will complete its execution
+                    '''
+                    start_time.append(s_time)
+                    sstime = s_time
+                    s_time = s_time + normal_queue[0][2]
+                    e_time = s_time
+                    exit_time.append(e_time)
+                    executed_process.append(normal_queue[0][0])
+
+                    for j in range(len(process_data)):
+                        if process_data[j][0] == normal_queue[0][0]:
+                            break
+
+                    process_data[j][2] = 0
+                    process_data[j][3] = 1
+                    process_data[j].append(e_time)
+
+                    tempo.extend([process_data[j][0],process_data[j][1],process_data[j][2],sstime,e_time])
+                    print(f'P[{tempo[0]}] start time: {sstime} end time: {tempo[4]} | Waiting time: {process_data[j][5]-process_data[j][1]-process_data[j][4]}')
+                sstime = e_time
+                
+        calculateTurnaroundTime(process_data)
+        w_time = calculateWaitingTime(process_data)
+
+        process_data.sort(key=lambda x: x[0])
+        print(f'Average Waiting Time: {w_time}')
+
+# Calculates turnaround time for RR
+def calculateTurnaroundTime(process_data):
+        total_turnaround_time = 0
+        for i in range(len(process_data)):
+            turnaround_time = process_data[i][5] - process_data[i][1]
+            total_turnaround_time = total_turnaround_time + turnaround_time
+            process_data[i].append(turnaround_time)
+
+# Printing outputs for FCFS, SJF, & SRTF
+def output(fname, outp, y):
+    print(f"Printing output from {fname}\n")
+
+    outp.sort(key=lambda process: process.start_time)
+
+    for process in range(len(outp)):
+        print(f"P[{outp[process].id}] start time: {outp[process].start_time} end time: {outp[process].end_time} | Waiting time: {outp[process].waiting_time}")
+    average_waiting_time = sum(process.waiting_time for process in outp) / y
+    print(f"Average waiting time: {'{:0.2f}'.format(average_waiting_time)}\n")
+
+# Runs whole program
+def main(fname):
+    outp = None
+
+    with open(fname, 'r') as f:
+        x, y, z = map(int, f.readline().split())
+        processes = []
+        for i in range(y):
+            p_id, arrival_time, burst_time = map(int, f.readline().split())
+            processes.append(Process(p_id, arrival_time, burst_time))
+        if not x==3: z = 1
+
+    f.close()
+
+    if x == 0:
+        outp = FCFS(processes, y)
+    elif x == 1:
+        outp = SJF(processes)
+    elif x == 2:
+        outp = SRTF(processes)
+    elif x == 3:
+        processData(fname, y, z, processes)
+
+    if not x == 3: output(fname, outp, y)
+
+# Checks if file name exists (yes ? main() : exit)
+def isFileExist(fname):
+    if not fname.endswith('.txt'): fname += '.txt'
+    
+    if os.path.exists(os.path.join(os.getcwd(), fname)):
+        main(fname)
+    else:
+        print(fname, "not found.\n")
+        
+# Ask user for filename
+fname = input("Enter file to be processed: ")
+isFileExist(fname)

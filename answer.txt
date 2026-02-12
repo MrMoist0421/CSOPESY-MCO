@@ -1,0 +1,5 @@
+P[1] start time: 0 end time: 5 | Waiting time: 0
+P[2] start time: 5 end time: 9 | Waiting time: 4
+P[4] start time: 15 end time: 20 | Waiting time: 3
+P[3] start time: 9 end time: 15 | Waiting time: 11
+Average waiting time: 4.50
